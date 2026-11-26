@@ -9,10 +9,11 @@
 | 统计日期 | 2026-11-26 |
 | 数据来源 | Claude Code 会话记录 `~/.claude/projects/*/*.jsonl` |
 | 时间基准 | 本机时区 `Asia/Shanghai`（UTC+8）。原始记录为 UTC，表中同时给出本地时间 |
-| 覆盖会话 | `e--projectVN-zalo-monitor`（当前项目）——当天另两个项目会话无 prompt |
+| 覆盖会话 | 全部 10 个项目目录。当日有 prompt 的仅 2 个：`e--projectVN-zalo-monitor`（5 条）、`e--projectVN-Auto-operator`（2 条）；其余 8 个项目当日无 prompt |
 | 计入范围 | 主会话（`isSidechain: false`）中 `promptSource == "sdk"` 的文本块，以及 `AskUserQuestion` 工具返回的「用户作答」记录 |
 | 排除范围 | `tool_result` 块、`<system-reminder>` / `<task-notification>` 系统注入、`<ide_opened_file>` / `<ide_selection>` IDE 上下文、skill 加载文本、子代理（sidechain）内部的轮次 |
-| prompt 总数 | **4** 条（当日无选项作答） |
+| prompt 总数 | **7** 条（当日无选项作答） |
+| 编号规则 | `R-xx` = 当前项目（zalo-monitor）；`S-xx` = 其它项目（session） |
 | 语言 | 全文中文；**原文引用块保持逐字原样**（用户实际发出的越南语原文，不翻译，以便核对） |
 
 > 📌 前两天的统计（2026-11-24、2026-11-25，共 29 条）曾在 `docs.md` 中，已由提交 `67c912e`（`chore: clean file`，2026-11-26 10:26）整体删除。如需取回：`git show 8a5f797:docs.md > docs.md`
@@ -29,20 +30,33 @@
 | R-02 | 14:47:27 | 06:47:27Z | 自由文本 | 复核安装流程是否漏了 `openclaw plugins install --link` 这一步 |
 | R-03 | 15:50:42 | 07:50:42Z | 自由文本 | 统计 2026-11-26 当天的 prompt 到 `docs.md` |
 | R-04 | 17:43:20 | 09:43:20Z | 自由文本 | 重新统计一次，并把全文尽量改成中文 |
+| R-05 | 17:56:25 | 09:56:25Z | 自由文本 | 把其它项目的 session 当天的 prompt 也一并汇总进来 |
 
-### 1.2 时间分布
+### 1.2 会话 `e--projectVN-Auto-operator`（session `29e8e62f`）
 
-| 时段 | 条数 | 说明 |
+| # | 本地时间 (UTC+8) | UTC | 类型 | Prompt 摘要 |
+|---|---|---|---|---|
+| S-01 | 17:13:13 | 09:13:13Z | 自由文本 | 把 cType 相同的 container 归并进同一个数组，并按分组输出一行（type + 数量），不同 cType 则新增一行 |
+| S-02 | 17:39:07 | 09:39:07Z | 自由文本 | 分组条件改为 cType 与 containnerMark 都要相同，并把 containnerMark 的 True/False 填进图上的框 |
+
+### 1.3 时间分布（全部 7 条）
+
+| 时段 | 条数 | 来源 |
 |---|---|---|
-| 14:00–15:00 | 2 | 部署方式的选择 + 复核安装步骤 |
-| 15:00–16:00 | 1 | 生成当日 prompt 日志 |
-| 17:00–18:00 | 1 | 重新统计并统一语言 |
+| 14:00–15:00 | 2 | zalo-monitor 2（部署方式选择 + 复核安装步骤） |
+| 15:00–16:00 | 1 | zalo-monitor 1（生成当日 prompt 日志） |
+| 16:00–17:00 | 0 | — |
+| 17:00–18:00 | 4 | Auto-operator 2（container 分组逻辑）、zalo-monitor 2（重统计 + 跨项目汇总） |
 
 ---
 
 ## 第 2 部分：逐条明细
 
-### R-01 · 14:28:05 · 自由文本
+### 2.1 会话 `e--projectVN-zalo-monitor`
+
+---
+
+#### R-01 · 14:28:05 · 自由文本
 
 **原文（逐字引用，不翻译）**
 
@@ -65,7 +79,7 @@ nên git clone plugin custom vào trong openclaw luôn không? nếu được th
 
 ---
 
-### R-02 · 14:47:27 · 自由文本
+#### R-02 · 14:47:27 · 自由文本
 
 **原文（逐字引用，不翻译）**
 
@@ -101,7 +115,7 @@ xem lại có thiếu bước này không openclaw plugins install --link ...   
 
 ---
 
-### R-03 · 15:50:42 · 自由文本
+#### R-03 · 15:50:42 · 自由文本
 
 **原文（逐字引用，不翻译）**
 
@@ -116,12 +130,12 @@ thống kê các prompt ngày 26-11-2026 vào file docs.md
 **处理与结果**
 
 - 从 `~/.claude/projects/*/*.jsonl` 提取当日人类 prompt：主会话 + `promptSource == "sdk"` + `AskUserQuestion` 作答，排除 tool_result、system-reminder、IDE 上下文与 skill 文本；
-- 当日仅 `zalo-monitor` 一个会话有 prompt，共 **3** 条；另两个项目会话（`ebvn-server`、`ebcrm-foreground`）当日无 prompt；
+- 当时的提取只覆盖了当前项目会话，得到 **3** 条；另两个项目会话（`ebvn-server`、`ebcrm-foreground`）当日无 prompt；
 - 产出的 `docs.md` 随后被提交 `67c912e`（`chore: clean file`）整体删除。
 
 ---
 
-### R-04 · 17:43:20 · 自由文本
+#### R-04 · 17:43:20 · 自由文本
 
 **原文（逐字引用，不翻译）**
 
@@ -135,12 +149,69 @@ hãy thông kê lại lần nữa, và chuyển hết về tiếng trung nếu c
 
 **处理与结果**
 
-- 重新从 transcript 提取当日 prompt：条数由 3 增至 **4**（本条即新增的第 4 条），内容与时间戳与前一次提取完全一致，其余条目无变化；
-- 重写整份 `docs.md`，统一为中文：
-  - 表头、统计口径、第 1 部分表格与时间分布、第 2 部分各条的「处理与结果」、附录全部改为中文表述；
-  - **原文引用块保持越南语逐字原样**——那是用户实际发出的文本，翻译后就失去核对价值；每条仍配「中文翻译」小节；
-  - 附录补回上一版被删除的「已验证结论」与「产出物索引」两节（此前用户手动删除过附录，此处按「重新统计」的要求补齐，若不需要可再删）；
-- 记录了取回前两天统计的方法：`git show 8a5f797:docs.md > docs.md`。
+- 重新从 transcript 提取当日 prompt：条数由 3 增至 **4**（本条即新增的第 4 条），其余条目内容与时间戳与前一次提取完全一致；
+- 重写整份 `docs.md`，统一为中文：表头、统计口径、第 1 部分表格与时间分布、第 2 部分各条的「处理与结果」、附录全部改为中文表述；
+- **原文引用块保持越南语逐字原样**——那是用户实际发出的文本，翻译后就失去核对价值；每条仍配「中文翻译」小节；
+- 用脚本校验（跳过引用块）：文档正文里已无残留越南语。提交 `a8f6d3d`。
+
+---
+
+#### R-05 · 17:56:25 · 自由文本
+
+**原文（逐字引用，不翻译）**
+
+```
+tổng hợp các prompt từ session khác của dự án khác hôm nay nữa được không
+```
+
+**中文翻译**
+
+> 把其它项目的 session 里当天的 prompt 也一并汇总进来，可以吗？
+
+**处理与结果**
+
+- 把扫描范围从「当前项目」扩大到 `~/.claude/projects/` 下的**全部 10 个项目目录**，逐个解析当天的 session；
+- 结果：当日共有 **7** 条 prompt —— 当前项目 `zalo-monitor` 5 条（R-01…R-05），以及另一个项目 `Auto-operator` 的 2 条（S-01、S-02）；其余 8 个项目（`eb-background`、`eb-server`、`ebcrm-foreground`、`ebvn-server`、`electron-scrape-fb`、`manifest-huagang`、`wechat-bot`、`zalo-transport-monitor`）当日无 prompt；
+- `docs.md` 相应改为两日多会话合集：新增 §1.2（Auto-operator 会话表）与 §2.2（对应明细），并把统计口径里的「覆盖会话」与「prompt 总数」更新为全量口径。
+
+---
+
+### 2.2 会话 `e--projectVN-Auto-operator`（其它项目）
+
+#### S-01 · 17:13:13 · 自由文本
+
+**原文（逐字引用，不翻译）**
+
+```
+nhóm các container có cùng một cType vào cùng 1 mảng, thêm giúp tôi nếu những container nào cùng cType thì nhập vào một hàng có thông tin type và sô lượng là độ dài nhóm cùng cType nếu có  cType khác thì nhập thêm hàng mới bằng [onclick="NewShipContainer('form0');"]
+```
+
+**中文翻译**
+
+> 把 cType 相同的 container 归到同一个数组里，帮我加上：如果若干 container 的 cType 相同，就填成一行，带上 type 信息和数量（数量就是同 cType 分组的长度）；如果有不同的 cType，就用 `[onclick="NewShipContainer('form0');"]` 再加一行。
+
+**处理与结果**
+
+- 属于另一个项目（`Auto-operator`）的会话，内容是货代订舱表单里按 `cType` 归并 container 的逻辑，与本插件开发无技术关联；
+- 此处仅按「当天全部 prompt」的口径登记与翻译。
+
+---
+
+#### S-02 · 17:39:07 · 自由文本
+
+**原文（逐字引用，不翻译）**
+
+```
+vừa cùng cType vừa cùng cả containnerMark, lấy cả containnerMark, nếu containnerMark === true ? "True":"False" để nhập vào ô trên ảnh
+```
+
+**中文翻译**
+
+> 既要 cType 相同，也要 containnerMark 相同；把 containnerMark 也一起取出来，如果是 `containnerMark === true` 就填 `"True"`，否则填 `"False"`，填到图上那个框里。
+
+**处理与结果**
+
+- 同上，属另一个项目（`Auto-operator`）会话；是对 S-01 分组条件的收紧（cType + containnerMark 双重判等）与展示字段的补充。
 
 ---
 
@@ -182,4 +253,4 @@ openclaw gateway restart
 |---|---|
 | Linux 部署指南：新增 clone 进 openclaw 的安装路径 | `docs/deploy-linux.md`（`b86cf06`） |
 | Linux 部署指南：补充 link 顺序与信任告警 | `docs/deploy-linux.md`（`0f0c6c0`） |
-| 本 prompt 日志（2026-11-26，全中文） | `docs.md` |
+| 本 prompt 日志（2026-11-26，全中文，含全部 10 个项目） | `docs.md` |
