@@ -6,17 +6,17 @@ Tài liệu này hướng dẫn cài plugin `zalo-monitor` (fork của channel p
 
 ## 0. Tóm tắt: Linux khác Windows ở chỗ nào
 
-| Việc | Windows (đã làm) | Linux |
-|---|---|---|
-| Cài openclaw | npm global trên Windows | npm global, root ở `<prefix>/lib/node_modules/openclaw` |
-| Chạy gateway | Windows Scheduled Task | systemd **user** unit (mặc định) hoặc system unit |
-| Đăng nhập Zalo | quét QR trên cùng máy | QR được ghi ra file PNG → copy về laptop để quét |
-| Đường dẫn state | `C:\Users\<u>\.openclaw` | `~/.openclaw` |
-| Vị trí code plugin | `--link` vào `plugins.load.paths` | **`~/.openclaw/extensions/zalo-monitor`** (tự discover) hoặc `--link` từ `/opt` — xem §3 |
-| Script `link:host-sdk` | tạo **junction** | tạo **symlink** (script tự xử lý) |
-| Lỗi `fs.rename` → `EPERM` | có, đã xử lý bằng retry | không có (POSIX không khoá file khi rename) |
-| `nvm` / đổi Node version | ảnh hưởng symlink SDK | **cũng ảnh hưởng** — xem §9.1 |
-| Version vendored channel | phải khớp host | **bắt buộc khớp host** — xem §3.4 |
+| Việc                      | Windows (đã làm)                  | Linux                                                                                    |
+| ------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| Cài openclaw              | npm global trên Windows           | npm global, root ở `<prefix>/lib/node_modules/openclaw`                                  |
+| Chạy gateway              | Windows Scheduled Task            | systemd **user** unit (mặc định) hoặc system unit                                        |
+| Đăng nhập Zalo            | quét QR trên cùng máy             | QR được ghi ra file PNG → copy về laptop để quét                                         |
+| Đường dẫn state           | `C:\Users\<u>\.openclaw`          | `~/.openclaw`                                                                            |
+| Vị trí code plugin        | `--link` vào `plugins.load.paths` | **`~/.openclaw/extensions/zalo-monitor`** (tự discover) hoặc `--link` từ `/opt` — xem §3 |
+| Script `link:host-sdk`    | tạo **junction**                  | tạo **symlink** (script tự xử lý)                                                        |
+| Lỗi `fs.rename` → `EPERM` | có, đã xử lý bằng retry           | không có (POSIX không khoá file khi rename)                                              |
+| `nvm` / đổi Node version  | ảnh hưởng symlink SDK             | **cũng ảnh hưởng** — xem §9.1                                                            |
+| Version vendored channel  | phải khớp host                    | **bắt buộc khớp host** — xem §3.4                                                        |
 
 ## 1. Yêu cầu
 
@@ -45,13 +45,13 @@ npm root -g     # ví dụ: /usr/lib/node_modules  hoặc  ~/.nvm/versions/node/
 
 ## 3. Cài plugin
 
-Có **hai cách** hợp lệ. Cách A được khuyến nghị cho máy chủ đơn: clone thẳng vào thư mục discovery của openclaw.
+Có **hai cách** hợp lệ, và chúng **loại trừ nhau** — openclaw từ chối `--link` một path đã nằm trong `extensions/` (`plugin already exists: … (delete it first)`), còn `--force` thì **không dùng được** với `--link` (`--force is not supported with --link`).
 
-> ❌ **Đừng clone vào `~/.openclaw/npm/projects/`.** Đó là thư mục openclaw **quản lý** cho plugin cài từ npm (trong ảnh: `openclaw-zalouser-23f4f34fca/`, `openclaw-whatsapp-…`, `openclaw-zalo-…`). openclaw sở hữu thư mục này, tên các thư mục con bị **skip** khi quét discovery, và có thể bị dọn khi cập nhật. Hãy dùng `~/.openclaw/extensions/` hoặc `/opt/`.
+> ❌ **Đừng clone vào `~/.openclaw/npm/projects/`.** Đó là thư mục openclaw **quản lý** cho plugin cài từ npm (trong ảnh: `openclaw-zalouser-23f4f34fca/`, `openclaw-whatsapp-…`, `openclaw-zalo-…`). openclaw sở hữu thư mục này, tên các thư mục con bị **skip** khi quét discovery (để tránh đếm trùng), và có thể bị prune khi cập nhật. Hãy dùng `~/.openclaw/extensions/` hoặc `/opt/`.
 
-### 3.1. Cách A (khuyến nghị) — clone vào `~/.openclaw/extensions/zalo-monitor`
+### 3.1. Cách A — clone vào `~/.openclaw/extensions/zalo-monitor` (tự động discover)
 
-`~/.openclaw/extensions/` là **thư mục discovery chính thức** của openclaw (`roots.global`): mỗi thư mục con được tự động quét và đăng ký làm plugin. **Không cần** `openclaw plugins install --link`, **không cần** thêm gì vào `plugins.load.paths`.
+`~/.openclaw/extensions/` là **thư mục discovery chính thức** của openclaw (`roots.global`): mỗi thư mục con được tự động quét và đăng ký làm plugin.
 
 ```bash
 # 1. clone vào thư mục discovery của openclaw
@@ -59,12 +59,31 @@ sudo -u deploy git clone <url-repo> ~/.openclaw/extensions/zalo-monitor
 cd ~/.openclaw/extensions/zalo-monitor
 
 # 2. cài dependency + build
-npm ci --legacy-peer-deps
+npm i --legacy-peer-deps
 npm run build
 
 # 3. BẮT BUỘC: trỏ node_modules/openclaw về SDK của host
 npm run link:host-sdk
 ```
+
+**Không cần** `openclaw plugins install --link` — plugin vẫn load (đã kiểm chứng: `http server listening (1 plugin: zalo-monitor)`).
+
+**Nhưng** openclaw sẽ cảnh báo:
+
+```
+zalo-monitor: loaded without install/load-path provenance; treat as untracked
+local code and pin trust via plugins.allow or install records
+```
+
+Muốn hết cảnh báo thì ghim trust bằng allowlist:
+
+```json5
+"plugins": {
+  "allow": ["zalo-monitor"],   // ⚠️ allowlist có phạm vi TOÀN CỤC
+}
+```
+
+> ⚠️ `plugins.allow` giới hạn **toàn bộ** plugin được load, không riêng plugin của bạn. Khi đặt allowlist, plugin ngoài danh sách sẽ **không được load** (kể cả provider plugin bạn đang dùng) — hãy liệt kê đầy đủ, hoặc chấp nhận cảnh báo.
 
 Kiểm tra:
 
@@ -78,19 +97,35 @@ Kết quả mong đợi — cột **Source** phải là `global:zalo-monitor/dis
 Zalo Monitor │ zalo-monitor │ openclaw │ enabled │ global:zalo-monitor/dist/index.js │ 0.1.0
 ```
 
-### 3.2. Cách B — clone vào `/opt` rồi link
+### 3.2. Cách B — clone vào `/opt` rồi link (khuyến nghị)
 
-Dùng khi muốn **tách code khỏi thư mục cấu hình của openclaw** (nhiều máy, CI build artifact, hoặc muốn deploy cùng một repo cho nhiều openclaw instance).
+Dùng khi muốn **tách code khỏi thư mục cấu hình của openclaw** (nhiều máy, CI build artifact, hoặc muốn deploy cùng một repo cho nhiều openclaw instance). Có **install record** nên không bị cảnh báo "untracked local code".
 
 ```bash
 sudo -u deploy git clone <url-repo> /opt/zalo-monitor
 cd /opt/zalo-monitor
+
 npm ci --legacy-peer-deps
 npm run build
+
+# ⚠️ THỨ TỰ BẮT BUỘC: link plugin TRƯỚC khi tạo symlink SDK
+openclaw plugins install --link /opt/zalo-monitor
+
+# sau đó mới trỏ SDK về host
 npm run link:host-sdk
 
-openclaw plugins install --link /opt/zalo-monitor
+openclaw gateway restart
 ```
+
+> ⚠️ **Thứ tự trên là bắt buộc.** `npm run link:host-sdk` tạo symlink `node_modules/openclaw` trỏ ra **ngoài** thư mục plugin, và openclaw chạy code safety scan lúc install → sẽ chặn:
+>
+> ```
+> Plugin "zalo-monitor" installation blocked: code safety scan failed
+> (Error: manifest dependency scan found node_modules symlink target outside
+> install root at node_modules\openclaw)
+> ```
+>
+> Không có cờ bỏ qua scan (`--dangerously-force-unsafe-install` là no-op đã deprecated). Vì vậy: **`plugins install --link` phải chạy TRƯỚC `npm run link:host-sdk`**. Symlink có mặt lúc gateway khởi động thì hoàn toàn bình thường — scan chỉ chạy lúc install.
 
 Kết quả mong đợi: `Zalo Monitor │ zalo-monitor │ openclaw │ enabled │ /opt/zalo-monitor/dist/index.js`.
 
@@ -113,17 +148,18 @@ node -e "console.log(require('./node_modules/openclaw/package.json').version)"
 
 `vendor/zalouser/` là **bản channel plugin của openclaw đã patch**, được vendor từ `@openclaw/zalouser` trong `package.json`. Nó **phải khớp version openclaw đang chạy** — đã kiểm chứng bằng cách boot thật:
 
-| host | vendored channel | kết quả |
-|---|---|---|
-| 2026.6.6 | 2026.6.6 | ✅ plugin load, channel start, kết nối Zalo |
-| 2026.6.6 | 2026.5.28 | ✅ 91/91 SDK export còn đủ, chạy được |
-| **2026.5.28** | **2026.6.6** | ❌ `channel startup failed` — SDK thiếu `asDateTimestampMs` / `isFutureDateTimestampMs` / `resolveExpiresAtMsFromDurationMs` |
+| host          | vendored channel | kết quả                                                                                                                      |
+| ------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 2026.6.6      | 2026.6.6         | ✅ plugin load, channel start, kết nối Zalo                                                                                  |
+| 2026.6.6      | 2026.5.28        | ✅ 91/91 SDK export còn đủ, chạy được                                                                                        |
+| **2026.5.28** | **2026.6.6**     | ❌ `channel startup failed` — SDK thiếu `asDateTimestampMs` / `isFutureDateTimestampMs` / `resolveExpiresAtMsFromDurationMs` |
+| 2026.5.28     | 2026.5.28        | ✅                                                                                                                            |
 
 ⇒ Khi nâng cấp openclaw trên server, **phải nâng cả `@openclaw/zalouser` trong `package.json` rồi `npm run vendor:refresh`** (xem §8). `npm run vendor:refresh` sẽ **fail loudly** nếu cấu trúc upstream đổi (anchor mention gate không còn) — lúc đó cần sửa script patch, không có gì bị ghi đè hỏng.
 
 ```bash
 # nâng đồng bộ vendor theo version host
-cd ~/.openclaw/extensions/zalo-monitor     # (hoặc /opt/zalo-monitor)
+cd /opt/zalo-monitor              # (hoặc ~/.openclaw/extensions/zalo-monitor)
 npm pkg set devDependencies.@openclaw/zalouser=<version-của-host>
 npm ci --legacy-peer-deps
 npm run vendor:refresh
@@ -132,46 +168,54 @@ npm run link:host-sdk
 openclaw gateway restart
 ```
 
+### 3.5. Bảng tổng hợp đã kiểm chứng
+
+| Cách | Vị trí code | `plugins install --link` | `plugins.allow` | Cảnh báo lúc chạy |
+|---|---|---|---|---|
+| A | `~/.openclaw/extensions/zalo-monitor` | **không** (và không được dùng — sẽ báo `plugin already exists`) | cần, nếu không sẽ có cảnh báo "untracked local code" | không, nếu đã đặt allowlist |
+| B | `/opt/zalo-monitor` | **có** — chạy **trước** `npm run link:host-sdk` | không cần | không |
+
 ## 4. Cấu hình `~/.openclaw/openclaw.json`
 
 Ba chỗ cần sửa. **Đừng nhầm channel id với plugin id**: channel id là `zalouser`, plugin id là `zalo-monitor`.
 
 ```json5
 {
-  "channels": {
-    "zalouser": {
-      "enabled": true,              // (1) BẬT channel — fork của chúng ta cung cấp channel này
-      "dmPolicy": "open",
-      "allowFrom": ["*"],
-      "groupPolicy": "open",
-      "groups": { "*": { "enabled": true, "requireMention": true } },
-      "groupAllowFrom": ["*"]
-    }
+  channels: {
+    zalouser: {
+      enabled: true, // (1) BẬT channel — fork của chúng ta cung cấp channel này
+      dmPolicy: "open",
+      allowFrom: ["*"],
+      groupPolicy: "open",
+      groups: { "*": { enabled: true, requireMention: true } },
+      groupAllowFrom: ["*"],
+    },
     // KHÔNG được có "zalo-monitor" ở đây — sẽ báo "unknown channel id"
   },
-  "plugins": {
-    "entries": {
-      "zalouser": { "enabled": false },   // (2) TẮT plugin npm gốc — tránh tranh channel
-      "zalo-monitor": {                   // (3) BẬT plugin fork + config của nó
-        "enabled": true,
-        "config": {
-          "backendUrl": "http://127.0.0.1:3001/clientV2/sdAnalysis/analyzeAndSaveSdData",
-          "timeoutMs": 10000,
-          "maxAttempts": 4,
-          "retryDelaysMs": [1000, 4000, 16000],
-          "captureDm": false,
-          "flushIntervalMs": 60000
-        }
-      }
-    }
-  }
+  plugins: {
+    entries: {
+      zalouser: { enabled: false }, // (2) TẮT plugin npm gốc — tránh tranh channel
+      "zalo-monitor": {
+        // (3) BẬT plugin fork + config của nó
+        enabled: true,
+        config: {
+          backendUrl: "http://127.0.0.1:3001/clientV2/sdAnalysis/analyzeAndSaveSdData",
+          timeoutMs: 10000,
+          maxAttempts: 4,
+          retryDelaysMs: [1000, 4000, 16000],
+          captureDm: false,
+          flushIntervalMs: 60000,
+        },
+      },
+    },
+  },
 }
 ```
 
 Ba điểm dễ sai:
 
-1. **`channels.zalouser.enabled` phải là `true`.** Đây là công tắc bật *channel*; tắt nó thì fork cũng không chạy.
-2. **`plugins.entries.zalouser.enabled` phải là `false`.** Đây mới là *plugin npm* gốc. openclaw chỉ cho phép **một** plugin giữ mỗi channel id; kẻ thua bị bỏ qua với diagnostic `channel already registered`. `preferOver` **không** ảnh hưởng đường này (nó chỉ dẫn auto-enable) — nếu plugin npm đăng ký trước, tap của chúng ta sẽ **không chạy, im lặng**. Vì vậy tắt plugin npm là bắt buộc.
+1. **`channels.zalouser.enabled` phải là `true`.** Đây là công tắc bật _channel_; tắt nó thì fork cũng không chạy.
+2. **`plugins.entries.zalouser.enabled` phải là `false`.** Đây mới là _plugin npm_ gốc. openclaw chỉ cho phép **một** plugin giữ mỗi channel id; kẻ thua bị bỏ qua với diagnostic `channel already registered`. `preferOver` **không** ảnh hưởng đường này (nó chỉ dẫn auto-enable) — nếu plugin npm đăng ký trước, tap của chúng ta sẽ **không chạy, im lặng**. Vì vậy tắt plugin npm là bắt buộc.
 3. **Config của plugin nằm ở `plugins.entries["zalo-monitor"].config`**, không phải ở `channels.*`.
 
 Kiểm tra:
@@ -284,12 +328,12 @@ cat ~/.openclaw/plugin-state/zalo-monitor/checkpoint.json
 ls ~/.openclaw/plugin-state/zalo-monitor/pending/        # phải rỗng nếu backend nhận hết
 ```
 
-| # | Kịch bản | Mong đợi |
-|---|---|---|
-| 1 | Tin group **có** @bot | Backend nhận 1 lần; **bot vẫn trả lời** |
-| 2 | Tin group **không** @bot | Backend nhận 1 lần; **bot im lặng** |
-| 3 | Tin **DM** | Backend **không** nhận |
-| 4 | Tin trong group **ngoài allowlist** | Backend **không** nhận |
+| #   | Kịch bản                            | Mong đợi                                |
+| --- | ----------------------------------- | --------------------------------------- |
+| 1   | Tin group **có** @bot               | Backend nhận 1 lần; **bot vẫn trả lời** |
+| 2   | Tin group **không** @bot            | Backend nhận 1 lần; **bot im lặng**     |
+| 3   | Tin **DM**                          | Backend **không** nhận                  |
+| 4   | Tin trong group **ngoài allowlist** | Backend **không** nhận                  |
 
 Đọc log của plugin (log nằm dưới subsystem `zalo-monitor`, nên `--channel zalouser` **không** bắt được — phải dùng `--channel all`):
 
@@ -362,6 +406,7 @@ du -sh ~/.openclaw/plugin-state/zalo-monitor/*        # pending/rejected/checkpo
 `link-host-sdk` trỏ tới `<prefix>/lib/node_modules/openclaw`. Với nvm, prefix đó là `~/.nvm/versions/node/v<version>/lib/node_modules` — **đổi mỗi lần đổi Node version**. Sau `nvm use` (hoặc khi systemd chạy service bằng version Node khác với shell của bạn), symlink sẽ trỏ tới thư mục không tồn tại → plugin không load được.
 
 Cách xử lý:
+
 - **Khuyến nghị:** cài openclaw bằng Node **cài hệ thống** (nodejs.org tarball hoặc apt), không dùng nvm. Khi đó prefix ổn định.
 - Nếu buộc dùng nvm: chạy `npm run link:host-sdk` sau mỗi lần đổi version, và đảm bảo service systemd dùng **cùng** Node version (qua `Environment=PATH=...` trong unit).
 
@@ -416,6 +461,7 @@ Bản Windows cần retry `fs.rename` khi tranh chấp file (đã xử lý trong
 ### 9.8. Quyền sở hữu
 
 User chạy gateway phải sở hữu:
+
 - `/opt/zalo-monitor` (gồm `node_modules/` và `dist/`)
 - `~/.openclaw/` (chứa credential Zalo và state của plugin)
 
@@ -423,17 +469,17 @@ Nếu clone bằng `sudo` rồi chạy service bằng user khác → plugin sẽ
 
 ## 10. Đối chiếu nhanh Windows ↔ Linux
 
-| Bước | Windows | Linux |
-|---|---|---|
-| Cài openclaw | `npm i -g openclaw` | `npm i -g openclaw` (root ở `lib/node_modules`) |
-| Cài deps | `npm install --legacy-peer-deps` | `npm ci --legacy-peer-deps` |
-| Build | `npm run build` | `npm run build` |
-| Trỏ SDK host | `npm run link:host-sdk` (junction) | `npm run link:host-sdk` (symlink) |
-| Vị trí plugin | `openclaw plugins install --link <abs>` | `git clone … ~/.openclaw/extensions/zalo-monitor` (tự discover) **hoặc** `--link` từ `/opt` |
-| Tắt plugin npm | `plugins.entries.zalouser.enabled=false` | như cột bên trái |
-| Bật channel | `channels.zalouser.enabled=true` | như cột bên trái |
-| Config plugin | `plugins.entries["zalo-monitor"].config` | như cột bên trái |
-| Service | Scheduled Task `OpenClaw Gateway` | `systemctl --user enable --now openclaw-gateway.service` |
-| QR login | quét tại chỗ | `scp` file PNG về laptop để quét |
-| Log plugin | `openclaw channels logs --channel all` | như cột bên trái |
-| State | `%USERPROFILE%\.openclaw\plugin-state\zalo-monitor` | `~/.openclaw/plugin-state/zalo-monitor` |
+| Bước           | Windows                                             | Linux                                                                                       |
+| -------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Cài openclaw   | `npm i -g openclaw`                                 | `npm i -g openclaw` (root ở `lib/node_modules`)                                             |
+| Cài deps       | `npm install --legacy-peer-deps`                    | `npm ci --legacy-peer-deps`                                                                 |
+| Build          | `npm run build`                                     | `npm run build`                                                                             |
+| Trỏ SDK host   | `npm run link:host-sdk` (junction)                  | `npm run link:host-sdk` (symlink)                                                           |
+| Vị trí plugin  | `openclaw plugins install --link <abs>`             | `git clone … /opt/zalo-monitor` + `plugins install --link` (khuyến nghị) **hoặc** `~/.openclaw/extensions/zalo-monitor` (tự discover) |
+| Tắt plugin npm | `plugins.entries.zalouser.enabled=false`            | như cột bên trái                                                                            |
+| Bật channel    | `channels.zalouser.enabled=true`                    | như cột bên trái                                                                            |
+| Config plugin  | `plugins.entries["zalo-monitor"].config`            | như cột bên trái                                                                            |
+| Service        | Scheduled Task `OpenClaw Gateway`                   | `systemctl --user enable --now openclaw-gateway.service`                                    |
+| QR login       | quét tại chỗ                                        | `scp` file PNG về laptop để quét                                                            |
+| Log plugin     | `openclaw channels logs --channel all`              | như cột bên trái                                                                            |
+| State          | `%USERPROFILE%\.openclaw\plugin-state\zalo-monitor` | `~/.openclaw/plugin-state/zalo-monitor`                                                     |
