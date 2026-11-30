@@ -30,7 +30,7 @@
       "timeoutMs": {
         "type": "integer",
         "minimum": 1000,
-        "maximum": 120000
+        "maximum": 300000
       },
       "maxAttempts": {
         "type": "integer",
